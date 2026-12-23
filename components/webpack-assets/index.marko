@@ -1,23 +1,2 @@
-import manifest from "!!@marko/webpack/loader!?manifest";
-$ const { entry, scriptAttrs, styleAttrs } = input;
-$ const assets = manifest.getAssets(entry, out.global.buildName);
-$ const written = out.global.___writtenAssets || (out.global.___writtenAssets = new Set());
-
-<if(assets.js)>
-  $ const nonce = out.global.cspNonce;
-  <for|js| of=assets.js>
-    <if(!written.has(js))>
-      $ written.add(js);
-      <script src=(__webpack_public_path__+js) nonce=nonce ...scriptAttrs />
-    </if>
-  </for>
-</if>
-
-<if(assets.css)>
-  <for|css| of=assets.css>
-    <if(!written.has(css))>
-      $ written.add(css);
-      <link rel="stylesheet" href=(__webpack_public_path__+css) ...styleAttrs />
-    </if>
-  </for>
-</if>
+import { renderAssets } from "!!@marko/webpack/loader!?manifest";
+-- $!{renderAssets($global, input)}

@@ -1,5 +1,5 @@
-import path from "path";
 import { createHash } from "crypto";
+import path from "path";
 
 const CWD = process.cwd();
 
@@ -7,13 +7,13 @@ export default (filename: string) => {
   const lastSepIndex = filename.lastIndexOf(path.sep);
   let name = filename.slice(
     lastSepIndex + 1,
-    filename.indexOf(".", lastSepIndex)
+    filename.indexOf(".", lastSepIndex),
   );
 
   if (name === "index" || name === "template") {
     name = filename.slice(
       filename.lastIndexOf(path.sep, lastSepIndex - 1) + 1,
-      lastSepIndex
+      lastSepIndex,
     );
   }
 

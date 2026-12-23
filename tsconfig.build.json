@@ -1,7 +1,11 @@
 {
   "extends": "./tsconfig.json",
-  "exclude": ["**/__*__"],
+  "exclude": ["**/__tests__"],
   "compilerOptions": {
-    "outDir": "dist"
+    "noEmit": false,
+    "outDir": "dist",
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "src",
+    "sourceMap": true
   }
 }

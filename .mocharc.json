@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json.schemastore.org/mocharc",
+  "parallel": true,
+  "require": ["./src/__tests__/util/app.ts"],
+  "spec": "src/__tests__/*.test.ts",
+  "timeout": 30000
+}

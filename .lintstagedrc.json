@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json.schemastore.org/lintstagedrc.schema.json",
+  "*.{ts,js}": [
+    "oxlint --fix --no-error-on-unmatched-pattern",
+    "oxfmt --no-error-on-unmatched-pattern"
+  ],
+  "*.{json,md,yml}": ["oxfmt --no-error-on-unmatched-pattern"]
+}
