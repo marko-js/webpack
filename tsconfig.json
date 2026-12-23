@@ -1,17 +1,18 @@
 {
+  "include": ["src"],
   "compilerOptions": {
-    "pretty": true,
-    "target": "es2018",
-    "sourceMap": true,
+    "allowImportingTsExtensions": true,
     "declaration": true,
-    "module": "CommonJS",
+    "erasableSyntaxOnly": true,
+    "lib": ["es2024"],
+    "module": "nodenext",
+    "noEmit": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "skipLibCheck": true,
-    "stripInternal": true,
-    "importHelpers": true,
-    "esModuleInterop": true,
-    "resolveJsonModule": true,
-    "moduleResolution": "node",
-    "forceConsistentCasingInFileNames": true
-  },
-  "include": ["./src/**/*"]
+    "strict": true,
+    "target": "es2024",
+    "types": ["mocha", "node"],
+    "verbatimModuleSyntax": true
+  }
 }

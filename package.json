@@ -1,78 +1,80 @@
 {
   "name": "@marko/webpack",
-  "description": "a Marko plugin and loader for Webpack",
   "version": "10.0.1",
-  "bugs": "https://github.com/marko-js/webpack/issues",
-  "dependencies": {
-    "escape-string-regexp": "^4.0.0",
-    "loader-utils": "^2.0.0",
-    "sort-keys": "^4.2.0",
-    "tslib": "^2.1.0"
-  },
-  "devDependencies": {
-    "@commitlint/cli": "^11.0.0",
-    "@commitlint/config-conventional": "^11.0.0",
-    "@marko/compiler": "^5.37.0",
-    "@types/jest": "^26.0.20",
-    "@types/loader-utils": "^2.0.1",
-    "@types/node": "^14.14.22",
-    "@types/webpack": "^4.41.26",
-    "@typescript-eslint/eslint-plugin": "^4.14.2",
-    "@typescript-eslint/parser": "^4.14.2",
-    "coveralls": "^3.1.0",
-    "css-loader": "^5.0.1",
-    "eslint": "^7.19.0",
-    "eslint-config-prettier": "^7.2.0",
-    "eslint-plugin-jest": "^24.1.3",
-    "husky": "^4.3.8",
-    "jest": "^26.6.3",
-    "jest-file-snapshot": "0.3.8",
-    "lint-staged": "^10.5.3",
-    "marko": "^5.35.0",
-    "memory-fs": "^0.5.0",
-    "mini-css-extract-plugin": "^1.3.5",
-    "prettier": "^2.2.1",
-    "standard-version": "^9.1.0",
-    "style-loader": "^2.0.0",
-    "tapable": "^1.1.3",
-    "ts-jest": "^26.5.0",
-    "typescript": "^4.1.3",
-    "webpack": "^4.47.0",
-    "webpack5": "npm:webpack@^5.91.0"
-  },
-  "files": [
-    "dist",
-    "components",
-    "loader.js",
-    "plugin.js",
-    "marko.json"
-  ],
-  "homepage": "https://github.com/marko-js/webpack",
+  "description": "a Marko plugin and loader for Webpack",
   "keywords": [
     "loader",
     "marko",
     "plugin",
     "webpack"
   ],
+  "homepage": "https://github.com/marko-js/webpack",
+  "bugs": "https://github.com/marko-js/webpack/issues",
   "license": "MIT",
-  "peerDependencies": {
-    "marko": "^5.7.0",
-    "webpack": "^4 || ^5"
-  },
   "repository": {
     "type": "git",
     "url": "https://github.com/marko-js/webpack"
   },
-  "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "ci:report": "cat coverage/lcov.info | coveralls",
-    "ci:test": "jest --ci --coverage",
-    "format": "prettier \"**/*.{json,md,js,ts}\" --write",
-    "lint": "tsc --noEmit && eslint -f codeframe './src/**/*.ts'",
-    "prepublishOnly": "npm run build",
-    "release": "standard-version",
-    "test": "jest --runInBand --detectOpenHandles",
-    "test:inspect": "node --inspect $(which jest) --watch --runInBand --testTimeout 99999999"
+  "files": [
+    "components",
+    "dist",
+    "marko.json"
+  ],
+  "type": "module",
+  "exports": {
+    "./loader": {
+      "types": "./dist/loader/index.d.ts",
+      "default": "./dist/loader/index.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin/index.d.ts",
+      "default": "./dist/plugin/index.js"
+    }
   },
-  "types": "dist/index.d.ts"
+  "scripts": {
+    "@ci:build": "pnpm run build",
+    "@ci:lint": "pnpm run lint",
+    "@ci:release": "pnpm run build && changeset publish",
+    "@ci:test": "zcov -- pnpm run @ci:test:fast",
+    "@ci:test:fast": "pnpm test --forbid-only",
+    "@ci:version": "changeset version && pnpm install --lockfile-only",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "change": "changeset add",
+    "format": "oxlint --fix; oxfmt .",
+    "lint": "tsc && oxlint && oxfmt --check .",
+    "prepare": "husky",
+    "test": "mocha",
+    "test:update": "UPDATE_EXPECTATIONS=1 mocha"
+  },
+  "devDependencies": {
+    "@changesets/changelog-github": "^2.0.1",
+    "@changesets/cli": "^3.2.0",
+    "@marko/compiler": "^5.47.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^26.6.12",
+    "@zcov/cli": "^0.1.4",
+    "css-loader": "^7.1.5",
+    "expect": "^30.5.2",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.1",
+    "marko": "^5.44.1",
+    "marko-6": "npm:marko@^6.6.1",
+    "memfs": "^4.80.1",
+    "mini-css-extract-plugin": "^2.10.2",
+    "mocha": "^12.0.3",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
+    "style-loader": "^4.0.0",
+    "typescript": "^7.1.2",
+    "webpack": "^5.114.2"
+  },
+  "peerDependencies": {
+    "@marko/compiler": "^5.46.0",
+    "marko": "^5.44.0 || ^6.6.0",
+    "webpack": "^5.61.0"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "packageManager": "pnpm@12.30.1"
 }

@@ -1,0 +1,6 @@
+# The snapshots hold the paths of css-loader and style-loader, which would
+# otherwise include their versions.
+nodeLinker: hoisted
+minimumReleaseAgeExclude:
+  - marko
+  - "@marko/*"

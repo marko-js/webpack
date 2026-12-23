@@ -14,6 +14,7 @@ dist
 
 # Coverage
 coverage
+coverage-v8
 .nyc_output
 
 # Test

@@ -17,10 +17,6 @@
   <a href="https://github.com/prettier/prettier">
     <img src="https://img.shields.io/badge/styled_with-prettier-ff69b4.svg" alt="Styled with prettier"/>
   </a>
-  <!-- CI -->
-  <a href="https://travis-ci.com/marko-js/webpack">
-  <img src="https://travis-ci.com/marko-js/webpack.svg?branch=master" alt="Build status"/>
-  </a>
   <!-- NPM Version -->
   <a href="https://npmjs.org/package/@marko/webpack">
     <img src="https://img.shields.io/npm/v/@marko/webpack.svg" alt="NPM Version"/>
@@ -45,6 +41,22 @@ The loader portion of this module can be used standalone and simply transforms y
 
 You can override the output by adding a `target` option to the loader of `target: "server" | "browser"`.
 
+For a standalone build, you can add `virtualFiles` to resolve extracted styles directly through your CSS rules. This skips an extra module per style. With a filesystem cache, it also lets every template be restored from it, where the loader alone compiles some again in each process. The loader works on its own, and the paired plugins already include this resolver.
+
+```js
+import { virtualFiles } from "@marko/webpack/plugin";
+
+export default {
+  plugins: [virtualFiles],
+  module: {
+    rules: [
+      { test: /\.marko$/, loader: "@marko/webpack/loader" },
+      { test: /\.css$/, use: ["style-loader", "css-loader"] },
+    ],
+  },
+};
+```
+
 ### Plugin: `@marko/webpack/plugin`
 
 The plugin actually creates two separate webpack plugins, the `browser` plugin and the `server` plugin.
@@ -52,6 +64,8 @@ The plugin actually creates two separate webpack plugins, the `browser` plugin a
 These are intended to be used in a isomorphic [webpack multi compiler](https://github.com/webpack/webpack/tree/master/examples/multi-compiler) where you are bundling both the server and the browser. The way it works is that the server plugin is going to analyze the top level Marko components in your server and automatically communicate with the browser compiler to retrieve the assets for that template.
 
 This plugin also analyzes the top level Marko templates and determines if it is possible for them to rerender (currently the heuristic is simply does the component have an associated `class` or `component.js`). The plugin will automatically skip sending down any unnecessary top level templates to the browser.
+
+Use the same webpack `context` and production setting for each linked build. The server and all browsers share one Marko compiler. They also wait for each other, so if you set webpack's [`parallelism`](https://webpack.js.org/configuration/configuration-types/#parallelism), make it at least the number of builds, or they may never finish.
 
 The end result is that you setup a multi compiler (as shown below) and you can simply import Marko templates, and all assets are automatically generated and inlined into an optimized server response. No need to keep track of a webpack manifest yourself!
 
@@ -72,21 +86,22 @@ The `<webpack-assets>` tag can be used along with the plugin in a multi-compiler
 export default [
   {
     entry: "./server.js",
-    plugins: [markoPlugin.server]
+    plugins: [markoPlugin.server],
     // ...
   },
   {
     // ...
     entry: {
-      tracking: "./tracking.js"
+      tracking: "./tracking.js",
     },
-    plugins: [markoPlugin.browser]
-  }
+    plugins: [markoPlugin.browser],
+  },
 ];
 ```
 
 # Installation
 
+> `@marko/webpack` >= 11 requires Node 22.12, `webpack@^5.61.0`, `@marko/compiler@^5.46.0`, and `marko@^5.44.0` or `marko@^6.6.0`. See [Upgrading from version 10](#upgrading-from-version-10).
 > `@marko/webpack` >= 7 Only supports Marko 5+.
 > For Marko 4 support use `@marko/webpack@6`.
 
@@ -108,52 +123,60 @@ export default [
       rules: [
         {
           test: /\.marko$/,
-          loader: "@marko/webpack/loader"
-        }
-      ]
+          loader: "@marko/webpack/loader",
+        },
+        // Templates import their styles here too, though only the browser build outputs them
+        {
+          test: /\.css$/,
+          type: "asset/source",
+        },
+      ],
     },
-    plugins: [markoPlugin.server]
+    plugins: [markoPlugin.server],
   },
   {
-    rules: [
-      {
-        test: /\.marko$/,
-        loader: "@marko/webpack/loader"
-      },
-      // If using `style` blocks with Marko you must use an appropriate loader
-      {
-        test: /\.css$/,
-        use: ["style-loader", "css-loader"]
-      }
-    ],
-    plugins: [markoPlugin.browser]
-  }
-];
-```
-
-## Babel options (Marko 5+)
-
-If you are using Marko 5 with this plugin you can manually override the Babel configuration used by passing a `babelConfig` object along side the `@marko/webpack/loader`. By default Babels regular [config file resolution](https://babeljs.io/docs/en/config-files) will be used.
-
-```javascript
-export default {
     module: {
       rules: [
         {
           test: /\.marko$/,
           loader: "@marko/webpack/loader",
-          options: {
-            babelConfig: {
-              presets: [
-                ["@babel/preset-env", { node: "current" }]
-              ]
-            }
-          }
-        }
-      ]
-    }
+        },
+        // If using `style` blocks with Marko you must use an appropriate loader
+        {
+          test: /\.css$/,
+          use: ["style-loader", "css-loader"],
+        },
+      ],
+    },
+    plugins: [markoPlugin.browser],
   },
+];
 ```
+
+## Babel
+
+Templates compile without Babel, so the loader takes no Babel options. To transform the compiled templates (for example with `@babel/preset-env`), run `babel-loader` after `@marko/webpack/loader`:
+
+```javascript
+export default {
+  module: {
+    rules: [
+      {
+        test: /\.marko$/,
+        use: ["babel-loader", "@marko/webpack/loader"],
+      },
+    ],
+  },
+};
+```
+
+## Client assets
+
+A page's browser script keeps imports of styles, images, fonts and media from server-only templates.
+
+## Lazy loading
+
+With the plugin, a template imported with `with { load: ... }` gets a browser entry of its own, linked when it renders. Since that entry shares the page's modules, give the browser compiler a single runtime with `optimization.runtimeChunk: "single"`.
 
 ## Multiple client side compilers
 
@@ -169,7 +192,7 @@ import I18nPlugin from "i18n-webpack-plugin";
 
 const languages = {
   en: null,
-  de: require("./de.json")
+  de: require("./de.json"),
 };
 
 const markoPlugin = new MarkoPlugin();
@@ -182,27 +205,34 @@ export default [
       rules: [
         {
           test: /\.marko$/,
-          loader: "@marko/webpack/loader"
-        }
-      ]
+          loader: "@marko/webpack/loader",
+        },
+        // Templates import their styles here too, though only the browser build outputs them
+        {
+          test: /\.css$/,
+          type: "asset/source",
+        },
+      ],
     },
-    plugins: [markoPlugin.server]
+    plugins: [markoPlugin.server],
   },
-  ...Object.keys(languages).map(language => ({
+  ...Object.keys(languages).map((language) => ({
     name: `Browser-${language}`,
-    rules: [
-      {
-        test: /\.marko$/,
-        loader: "@marko/webpack/loader"
-      },
-      // If using `style` blocks with Marko you must use an appropriate loader
-      {
-        test: /\.css$/,
-        use: ["style-loader", "css-loader"]
-      }
-    ],
-    plugins: [new I18nPlugin(languages[language]), markoPlugin.browser]
-  }))
+    module: {
+      rules: [
+        {
+          test: /\.marko$/,
+          loader: "@marko/webpack/loader",
+        },
+        // If using `style` blocks with Marko you must use an appropriate loader
+        {
+          test: /\.css$/,
+          use: ["style-loader", "css-loader"],
+        },
+      ],
+    },
+    plugins: [new I18nPlugin(languages[language]), markoPlugin.browser],
+  })),
 ];
 ```
 
@@ -232,16 +262,25 @@ The `runtimeId` will default to the [`uniqueName` option](https://webpack.js.org
 import MarkoPlugin from "@marko/webpack/plugin";
 
 const markoPlugin = new MarkoPlugin({
-  runtimeId: "MY_MARKO_RUNTIME_ID" // default to webpack `output.uniqueName` option.
+  runtimeId: "MY_MARKO_RUNTIME_ID", // default to webpack `output.uniqueName` option.
 });
 ```
 
-Note: This option will also override the default values for the `jsonpFunction`, `chunkCallbackName` and `hotUpdateFunction` webpack `output` options, which all use global variables, to be prefixed with the `runtimeId`.
-
 ## Dynamic public paths
 
-When using the plugin, the server will automatically sync the runtime [`__webpack_public_path__`](https://webpack.js.org/guides/public-path/#on-the-fly) with the browser.
+When using the plugin, the server links each page's assets under its runtime [`__webpack_public_path__`](https://webpack.js.org/guides/public-path/#on-the-fly), and a browser build left on webpack's default `output.publicPath` of `"auto"` loads the rest from where those scripts are.
 This means that you only need to setup the dynamic public path on the server side.
+
+# Upgrading from version 10
+
+- **Update Node and webpack.** This version works with Node 22.12 and webpack 5.61, or later. It no longer works with webpack 4.
+- **Update Marko and its compiler together.** Use Marko 5.44 or 6.6, or later, with `@marko/compiler` 5.46 or later.
+- **Import only `@marko/webpack/plugin` and `@marko/webpack/loader`.** The package is now ES modules, and nothing else in it can be imported. `require("@marko/webpack/plugin").default` still works.
+- **Replace `babelConfig` with `babel-loader`.** The loader's option now fails the build. See [Babel](#babel).
+- **Remove `hydrateIncludeImports`.** It fails the build too. Styles, images, fonts and media are always [kept](#client-assets).
+- **Use `"server"` for the loader's `target` option** if it was `"atom"` or `"electron"`. webpack 5 has no such targets, and they now compile templates for the browser.
+- **Keep templates and tags on disk.** Marko's compiler no longer looks for them through webpack's `inputFileSystem`, so it does not find ones that only exist there.
+- **Check builds that share a plugin.** They need the same webpack `context` and mode, and can have only one server among them. Otherwise the build fails and says why.
 
 ## Code of Conduct
 

@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+  push:
+    branches: [master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ${{ github.workflow }}-build-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Use node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build & Lint
+        run: pnpm run @ci:build && pnpm run @ci:lint
+  test:
+    runs-on: ubuntu-latest
+    name: "test: node@${{ matrix.node }}"
+    concurrency:
+      group: ${{ github.workflow }}-test-${{ matrix.node }}-${{ github.ref }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Use node@${{ matrix.node }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Run tests
+        if: ${{ matrix.node != 26 }}
+        run: pnpm run @ci:test:fast
+      - name: Run tests with coverage
+        if: ${{ matrix.node == 26 }}
+        run: pnpm run @ci:test
+      - name: Report code coverage
+        if: ${{ matrix.node == 26 }}
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          # zcov writes one lcov; a search also finds its raw V8 dumps, which codecov cannot parse.
+          files: ./coverage/lcov.info
+          disable_search: true
+  release:
+    runs-on: ubuntu-latest
+    needs: [build, test]
+    if: ${{ github.repository_owner == 'marko-js' && github.event_name == 'push' }}
+    # Never cancelled: a newer push cancels a run's build and test, but waits
+    # for a release that has started instead of cutting off its publish.
+    concurrency:
+      group: ${{ github.workflow }}-release-${{ github.ref }}
+    permissions:
+      id-token: write
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Release
+        uses: changesets/action@v2
+        with:
+          version-script: pnpm run @ci:version
+          publish-script: pnpm run @ci:release
+          commit-message: "[ci] release"
+          pr-title: "[ci] release"
+          # Pushes the annotated tags changesets creates; the GitHub API would
+          # create lightweight ones.
+          push-with-git-cli: true
