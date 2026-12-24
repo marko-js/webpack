@@ -176,7 +176,7 @@ A page's browser script keeps imports of styles, images, fonts and media from se
 
 ## Lazy loading
 
-With the plugin, a template imported with `with { load: ... }` gets a browser entry of its own, linked when it renders. Since that entry shares the page's modules, give the browser compiler a single runtime with `optimization.runtimeChunk: "single"`.
+With the plugin, a template imported with `with { load: ... }` gets a browser entry of its own, linked when it renders.
 
 ## Multiple client side compilers
 
