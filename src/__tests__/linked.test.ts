@@ -97,19 +97,16 @@ for (const marko of [5, 6] as const) {
     });
 
     it("a lazy template's styles are linked before the server renders it", async () => {
-      const app = await build(
-        {
-          "src/page.marko": `import Lazy from "./lazy.marko" with { load: "render" }
+      const app = await build({
+        "src/page.marko": `import Lazy from "./lazy.marko" with { load: "render" }
 <const/title="Page"/>
 <h1>\${title}</h1>
 <Lazy/>`,
-          "src/lazy.marko": `import "./lazy.css"\nimport Child from "./child.marko"\n${button[6]}\n<Child/>`,
-          "src/lazy.css": "button { color: red }",
-          "src/child.marko": 'import "./child.css"\n<b>child</b>',
-          "src/child.css": "b { color: red }",
-        },
-        { optimization: { runtimeChunk: "single" } },
-      );
+        "src/lazy.marko": `import "./lazy.css"\nimport Child from "./child.marko"\n${button[6]}\n<Child/>`,
+        "src/lazy.css": "button { color: red }",
+        "src/child.marko": 'import "./child.css"\n<b>child</b>',
+        "src/child.css": "b { color: red }",
+      });
       const [before] = (await app.render()).split("<button");
       const styles = before
         .split(' href="')
@@ -121,18 +118,15 @@ for (const marko of [5, 6] as const) {
     });
 
     it("a lazy template that is also a page has a script for each", async () => {
-      const app = await build(
-        {
-          "server.js": `export { default } from "./src/page.marko";
+      const app = await build({
+        "server.js": `export { default } from "./src/page.marko";
 export { default as lazy } from "./src/lazy.marko";`,
-          "src/page.marko": `import Lazy from "./lazy.marko" with { load: "render" }
+        "src/page.marko": `import Lazy from "./lazy.marko" with { load: "render" }
 <const/title="Page"/>
 <h1>\${title}</h1>
 <Lazy/>`,
-          "src/lazy.marko": button[6],
-        },
-        { optimization: { runtimeChunk: "single" } },
-      );
+        "src/lazy.marko": button[6],
+      });
       const files = fs.readdirSync(path.join(app.root, "dist/browser"));
       const scriptOf = (name: RegExp) =>
         app.read(`dist/browser/${files.find((file) => name.test(file))}`);
@@ -140,6 +134,31 @@ export { default as lazy } from "./src/lazy.marko";`,
       expect(scriptOf(/^lazy_.{4}-load\.js$/)).toContain('"ready:');
       expect(await app.render()).toMatch(/<script src="lazy_.{4}-load\.js"/);
     });
+
+    for (const [runtimeChunk, script, others] of [
+      [undefined, "runtime~marko.js", ["other.js"]],
+      [{}, "runtime~marko.js", ["other.js"]],
+      ["multiple", "runtime~marko.js", ["runtime~other.js"]],
+      ["single", "runtime.js", []],
+    ] as const) {
+      it(`a page and its lazy templates share a runtime, with runtimeChunk ${JSON.stringify(runtimeChunk)}`, async () => {
+        const app = await build(
+          {
+            "other.js": "console.log(1)",
+            "src/page.marko": `import Lazy from "./lazy.marko" with { load: "render" }\n<const/x=1/>\n<Lazy/>`,
+            "src/lazy.marko": button[6],
+          },
+          { entry: { other: "./other.js" }, optimization: { runtimeChunk } },
+        );
+        const runtimes = fs
+          .readdirSync(path.join(app.root, "dist/browser"))
+          .filter((file) =>
+            app.read(`dist/browser/${file}`).includes("webpackBootstrap"),
+          );
+        expect(runtimes.sort()).toEqual([...others, script].sort());
+        expect((await app.render()).split(`src="${script}"`)).toHaveLength(2);
+      });
+    }
 
     it("a template a package renders is no page", async () => {
       const app = await build({
@@ -400,7 +419,7 @@ describe("the server links scripts that were written", () => {
       }),
     ]).compilers;
     const script = async () => {
-      const [, file] = /src="([^"]+)/.exec(await app.render())!;
+      const [, file] = /src="(web\.[^"]+)/.exec(await app.render())!;
       return app.read(`dist/browser/${file}`);
     };
     return { app, server, browser, script };

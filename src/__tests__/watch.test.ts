@@ -275,7 +275,9 @@ describe("linked builds in step", () => {
     const { app } = start();
     const sent = () => {
       const files = fs.readdirSync(path.join(app.root, "dist/browser"));
-      return app.read(`dist/browser/${files[0]}`).includes("card.marko");
+      return files.some((file) =>
+        app.read(`dist/browser/${file}`).includes("card.marko"),
+      );
     };
     await app.until((errors) => !errors && sent());
     app.write(card, "<b>static</b>");
@@ -320,7 +322,7 @@ describe("linked builds in step", () => {
       app.watch();
       await app.until((errors) => !errors);
       const scripts = fs.readdirSync(path.join(app.root, "dist/browser"));
-      expect(scripts).toHaveLength(1);
+      expect(scripts).toHaveLength(2);
       breakIt(app);
       await app.until((errors) => !!errors);
       expect(fs.readdirSync(path.join(app.root, "dist/browser"))).toEqual(
@@ -349,7 +351,9 @@ describe("linked builds in step", () => {
       app.write(file, fixed);
       await app.until((errors) => !errors);
       expect(await app.render()).toContain("<i>other</i>");
-      const [script] = fs.readdirSync(path.join(app.root, "dist/browser"));
+      const script = fs
+        .readdirSync(path.join(app.root, "dist/browser"))
+        .find((file) => file.startsWith("page_"));
       expect(app.read(`dist/browser/${script}`)).toContain("other.marko");
     });
   }
@@ -389,6 +393,39 @@ describe("linked builds in step", () => {
       expect.stringContaining(".hot-update.js"),
     );
     expect(await scripts()).toEqual(before);
+  });
+
+  it("build a page to a fixed filename", async () => {
+    const app = new App(files);
+    const plugin = new MarkoWebpackPlugin();
+    app.create([
+      app.server(plugin),
+      app.browser(plugin, {
+        output: {
+          path: path.join(app.root, "dist/browser"),
+          filename: "bundle.js",
+        },
+      }),
+    ]);
+    app.watch();
+    expect(await app.until(() => true)).toBe("");
+    expect(await app.render()).toContain('<script src="bundle.js"');
+  });
+
+  it("keep an open page's runtime when it gets a lazy template", async () => {
+    const { app } = start();
+    const scripts = async () =>
+      (await app.render()).match(/<script src=[^>]*>/g) || [];
+    await app.until((errors) => !errors);
+    const before = await scripts();
+    app.write("src/lazy.marko", "<let/n=0/>\n<b onClick() { n++ }>${n}</b>");
+    app.write(
+      "src/page.marko",
+      `import Lazy from "./lazy.marko" with { load: "render" }\n<const/x=1/>\n<card/>\n<Lazy/>`,
+    );
+    await app.until(async () => (await scripts()).join().includes("lazy_"));
+    expect(await scripts()).toEqual(expect.arrayContaining(before));
+    expect(before.join()).toContain("runtime~marko");
   });
 
   for (const [name, again] of [

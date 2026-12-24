@@ -333,9 +333,27 @@ export default class MarkoWebpackPlugin {
         await this.serverCompiler.markoEntriesPending?.promise;
         compiler.markoEntriesRead = true;
 
-        const normalizedEntries: Record<string, { import: string[] }> = {};
+        // Lazy templates share their page's modules, which takes one runtime. Other
+        // pages are smaller with their own, though not in a watch: an open page
+        // cannot change runtimes when it gets its first lazy template.
+        const { optimization, output } = compiler.options;
+        const name =
+          optimization.runtimeChunk && optimization.runtimeChunk.name;
+        const runtime: string | undefined =
+          Object.values(this.clientEntries).some(isLoadEntry) ||
+          (compiler.watchMode && namesEachChunk(output.filename))
+            ? (typeof name === "function" && name({ name: "marko" })) ||
+              "runtime~marko"
+            : undefined;
+        const normalizedEntries: Record<
+          string,
+          { import: string[]; runtime: string | undefined }
+        > = {};
         for (const key in this.clientEntries) {
-          normalizedEntries[key] = { import: [this.clientEntries[key]] };
+          normalizedEntries[key] = {
+            import: [this.clientEntries[key]],
+            runtime,
+          };
         }
 
         // What webpack makes of a config with no entry, to build `./src`.
@@ -382,7 +400,7 @@ export default class MarkoWebpackPlugin {
                   }
                 }
 
-                if (this.clientEntries[entryName]?.endsWith("?load-entry")) {
+                if (isLoadEntry(this.clientEntries[entryName])) {
                   // Its script imports the template, but what the server renders
                   // of it needs these before that.
                   for (const { files } of entrypoint
@@ -427,6 +445,19 @@ export default class MarkoWebpackPlugin {
       );
     }
   }
+}
+
+/** Whether a browser entry is a lazily loaded template's, rather than a page's. */
+function isLoadEntry(entry: string | undefined) {
+  return !!entry?.endsWith("?load-entry");
+}
+
+/** Whether chunks get a file each, unlike with a filename of `bundle.js`. */
+function namesEachChunk(filename: unknown) {
+  return (
+    typeof filename !== "string" ||
+    /\[(name|id|chunkhash|contenthash)/.test(filename)
+  );
 }
 
 /** Has the server wait for the assets of the browser build about to start. */
