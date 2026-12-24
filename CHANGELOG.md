@@ -1,5 +1,15 @@
 # Changelog
 
+## 11.0.0
+
+### Major Changes
+
+- [#94](https://github.com/marko-js/webpack/pull/94) [`fe985e2`](https://github.com/marko-js/webpack/commit/fe985e20df94511f25aa5dcf1904022e384823d1) Thanks [@DylanPiercey](https://github.com/DylanPiercey)! - Use the Marko compiler's new API and support Marko 6. This version needs Node 22.12, webpack 5.61, and Marko 5.44 or 6.6, is published as ES modules, and no longer takes `babelConfig` or `hydrateIncludeImports`. See [Upgrading from version 10](https://github.com/marko-js/webpack#upgrading-from-version-10).
+
+### Patch Changes
+
+- [#96](https://github.com/marko-js/webpack/pull/96) [`adbc678`](https://github.com/marko-js/webpack/commit/adbc678ef7df76528f64860b901f670b96f75dbe) Thanks [@DylanPiercey](https://github.com/DylanPiercey)! - Lazily loaded templates share a webpack runtime with their page, whatever `optimization.runtimeChunk` is.
+
 ### [10.0.1](https://github.com/marko-js/webpack/compare/v10.0.0...v10.0.1) (2024-09-17)
 
 
